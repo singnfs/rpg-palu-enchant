@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ksatria Palu Enchant - Telegram RPG</title>
+  <!-- Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cinzel & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-dark: #0b0e14;
+      --card-bg: #151b26;
+      --accent-gold: #f59e0b;
+      --accent-purple: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg-dark);
+      color: #f3f4f6;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .font-fantasy {
+      font-family: 'Cinzel', serif;
+    }
+
+    /* Custom Animations */
+    @keyframes floatIdle {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-8px) scale(1.02); }
+    }
+
+    @keyframes monsterHit {
+      0% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+      25% { transform: scale(0.9) rotate(-4deg); filter: brightness(2.5) sepia(1) hue-rotate(-50deg) saturate(5); }
+      50% { transform: scale(1.05) rotate(3deg); filter: brightness(1.5); }
+      100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-5px, 4px); }
+      40% { transform: translate(5px, -4px); }
+      60% { transform: translate(-4px, -3px); }
+      80% { transform: translate(4px, 3px); }
+    }
+
+    @keyframes floatDamage {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.8); }
+      20% { opacity: 1; transform: translate(-50%, -25px) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%, -85px) scale(0.95); }
+    }
+
+    @keyframes hammerSwing {
+      0% { transform: rotate(0deg) translate(0, 0); }
+      30% { transform: rotate(-55deg) translate(-15px, -20px); }
+      65% { transform: rotate(35deg) translate(10px, 18px) scale(1.1); }
+      85% { transform: rotate(25deg) translate(8px, 15px); }
+      100% { transform: rotate(0deg) translate(0, 0); }
+    }
+
+    @keyframes anvilFlash {
+      0% { opacity: 0; transform: scale(0.5); }
+      40% { opacity: 1; transform: scale(1.4); }
+      100% { opacity: 0; transform: scale(1.8); }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 15px rgba(245, 158, 11, 0.3); }
+      50% { box-shadow: 0 0 28px rgba(245, 158, 11, 0.65); }
+    }
+
+    .animate-idle {
+      animation: floatIdle 3s ease-in-out infinite;
+    }
+
+    .animate-hit {
+      animation: monsterHit 0.22s ease-out;
+    }
+
+    .animate-shake {
+      animation: screenShake 0.25s ease-in-out;
+    }
+
+    .damage-popup {
+      position: absolute;
+      pointer-events: none;
+      font-weight: 800;
+      animation: floatDamage 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      z-index: 40;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+    }
+
+    .animate-hammer {
+      transform-origin: 80% 80%;
+      animation: hammerSwing 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .animate-flash {
+      animation: anvilFlash 0.5s ease-out forwards;
+    }
+
+    /* Hide scrollbar for clean mobile look */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Enchant glow tiers */
+    .enchant-glow-low { filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.6)); }
+    .enchant-glow-mid { filter: drop-shadow(0 0 14px rgba(168, 85, 247, 0.8)); }
+    .enchant-glow-high { filter: drop-shadow(0 0 20px rgba(245, 158, 11, 0.95)); }
+    .enchant-glow-max { filter: drop-shadow(0 0 26px rgba(239, 68, 68, 1)); }
+  </style>
+</head>
+<body class="bg-[#0b0e14] text-gray-100 select-none">
+
+  <!-- TOP HEADER: Player Profile (Telegram Photo + Name + LV + Resources) -->
+  <header class="bg-gradient-to-b from-[#161d2b] to-[#111622] border-b border-slate-800/80 px-3 py-2.5 shrink-0 z-20 shadow-lg">
+    <div class="max-w-md mx-auto flex items-center justify-between gap-2">
+      <!-- Avatar & Name + LV -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="relative shrink-0">
+          <div id="avatar-container" class="w-11 h-11 rounded-xl overflow-hidden border-2 border-amber-500/80 bg-slate-800 shadow-md flex items-center justify-center">
+            <!-- Telegram Photo or Fallback Knight SVG -->
+          </div>
+          <span id="player-lv-badge" class="absolute -bottom-1.5 -right-1.5 bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 text-[10px] font-extrabold px-1.5 py-0.2 rounded-md border border-amber-200 shadow">
+            LV 1
+          </span>
+        </div>
+
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5">
+            <h1 id="player-name" class="text-sm font-bold text-white truncate">Ksatria Pemberani</h1>
+            <span id="tg-status-dot" title="Status Koneksi" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+          </div>
+          <!-- EXP Bar -->
+          <div class="mt-1">
+            <div class="flex justify-between text-[10px] text-slate-400 mb-0.5">
+              <span>EXP</span>
+              <span id="exp-text">0 / 100</span>
+            </div>
+            <div class="w-28 sm:w-32 h-1.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700/60">
+              <div id="exp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Currencies & Audio Toggle -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex flex-col items-end gap-1">
+          <!-- Gold -->
+          <div class="flex items-center gap-1 bg-slate-900/90 border border-amber-500/30 px-2 py-0.5 rounded-lg">
+            <span class="text-amber-400 text-xs">🪙</span>
+            <span id="gold-display" class="text-xs font-extrabold text-amber-300 tabular-nums">0</span>
+          </div>
+          <!-- Enchant Stones -->
+          <div class="flex items-center gap-1 bg-slate-900/90 border border-purple-500/30 px-2 py-0.5 rounded-lg">
+            <span class="text-purple-400 text-xs">💎</span>
+            <span id="stone-display" class="text-xs font-extrabold text-purple-300 tabular-nums">5</span>
+          </div>
+        </div>
+
+        <!-- Mute/Unmute Button -->
+        <button id="btn-sound" onclick="toggleSound()" class="p-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 transition active:scale-95" aria-label="Suara">
+          <svg id="icon-sound-on" class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+          </svg>
+          <svg id="icon-sound-off" class="w-4 h-4 text-slate-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- NOTIFICATION TOAST -->
+  <div id="toast-banner" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+    <div id="toast-content" class="px-4 py-1.5 rounded-full text-xs font-bold shadow-xl border backdrop-blur-md bg-slate-900/95 border-amber-500/50 text-amber-200 whitespace-nowrap">
+      Level Up!
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT AREA -->
+  <main id="main-arena" class="flex-1 overflow-y-auto no-scrollbar relative max-w-md w-full mx-auto flex flex-col">
+
+    <!-- ========================================== -->
+    <!-- TAB 1: BERTARUNG (BATTLE ARENA)            -->
+    <!-- ========================================== -->
+    <section id="tab-battle" class="flex-1 flex flex-col justify-between p-4 relative">
+      <!-- Stage & Stats Strip -->
+      <div class="flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-2xl p-2.5 backdrop-blur-sm">
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span id="stage-badge" class="text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-red-500/20 text-red-400 border border-red-500/30">
+              Stage 1
+            </span>
+            <span id="boss-tag" class="hidden text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 animate-pulse">
+              BOSS
+            </span>
+          </div>
+          <h2 id="monster-name" class="text-sm font-bold text-slate-100 mt-1">Slime Hutan</h2>
+        </div>
+
+        <div class="text-right text-[11px] space-y-0.5">
+          <div class="text-slate-400">ATK Klik: <span id="stat-tap-dmg" class="font-bold text-amber-400">12</span></div>
+          <div class="text-slate-400">Auto DPS: <span id="stat-dps" class="font-bold text-sky-400">0/dtk</span></div>
+        </div>
+      </div>
+
+      <!-- Monster HP Bar -->
+      <div class="mt-3">
+        <div class="flex justify-between text-xs font-bold mb-1 px-1">
+          <span class="text-rose-400">HP Monster</span>
+          <span id="monster-hp-text" class="text-slate-200 tabular-nums">50 / 50</span>
+        </div>
+        <div class="w-full h-4 bg-slate-900 rounded-full p-0.5 border border-slate-700/80 shadow-inner">
+          <div id="monster-hp-bar" class="h-full rounded-full bg-gradient-to-r from-rose-600 via-red-500 to-orange-400 transition-all duration-100" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <!-- Interactive Monster Tap Zone -->
+      <div class="flex-1 flex flex-col items-center justify-center relative my-2">
+        <!-- Radial Background Glow -->
+        <div id="arena-aura" class="w-56 h-56 rounded-full bg-radial from-emerald-500/15 via-transparent to-transparent absolute pointer-events-none blur-xl"></div>
+
+        <!-- Particle Canvas for Sparks -->
+        <canvas id="spark-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-30"></canvas>
+
+        <!-- Monster Hitbox Button -->
+        <button id="monster-hitbox" onpointerdown="handleMonsterTap(event)" class="relative z-20 w-52 h-52 flex items-center justify-center focus:outline-none cursor-pointer group active:scale-95 transition-transform">
+          <div id="monster-svg-wrapper" class="w-44 h-44 animate-idle flex items-center justify-center drop-shadow-[0_14px_18px_rgba(0,0,0,0.75)]">
+            <!-- Monster SVG injected dynamically -->
+          </div>
+        </button>
+
+        <p class="text-[11px] text-slate-400 mt-1 animate-pulse">Ketuk monster untuk menyerang!</p>
+      </div>
+
+      <!-- Equipped Weapon Mini Card -->
+      <div onclick="switchTab('enchant')" class="bg-gradient-to-r from-slate-900 via-[#192030] to-slate-900 border border-slate-800 hover:border-amber-500/40 rounded-2xl p-2.5 flex items-center justify-between cursor-pointer transition active:scale-[0.99]">
+        <div class="flex items-center gap-3">
+          <div id="battle-weapon-icon" class="w-11 h-11 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center p-1.5">
+            <!-- Weapon SVG -->
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span id="battle-weapon-name" class="text-xs font-bold text-white">Pedang Kayu</span>
+              <span id="battle-enchant-level" class="text-xs font-black text-amber-400">+0</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Ketuk untuk menempa dengan Palu Enchant &rarr;</p>
+          </div>
+        </div>
+        <div class="bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold px-2.5 py-1.5 rounded-xl">
+          🔨 Tempa
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: PALU ENCHANT (BLACKSMITH FORGE)     -->
+    <!-- ========================================== -->
+    <section id="tab-enchant" class="hidden flex-1 flex flex-col justify-between p-4">
+      <div class="text-center">
+        <h2 class="font-fantasy text-lg font-bold text-amber-400 tracking-wide">Bengkel Palu Enchant</h2>
+        <p class="text-xs text-slate-400">Ayunkan Palu Suci untuk melipatgandakan kekuatan senjata!</p>
+      </div>
+
+      <!-- Forge Visual Stage (Weapon on Anvil + Enchant Hammer) -->
+      <div class="relative my-2 bg-gradient-to-b from-slate-900/90 to-[#141926] border border-slate-800 rounded-3xl p-5 flex flex-col items-center justify-center overflow-hidden shadow-inner min-h-[235px]">
+        <!-- Background Forge Glow -->
+        <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(245,158,11,0.12)_0%,transparent_70%)] pointer-events-none"></div>
+
+        <!-- Flash Effect on Strike -->
+        <div id="forge-flash" class="hidden absolute w-40 h-40 rounded-full bg-amber-300/40 blur-xl pointer-events-none z-20"></div>
+
+        <!-- Enchant Level Badge -->
+        <div class="z-10 mb-2 flex items-center gap-2">
+          <span id="forge-weapon-title" class="text-sm font-bold text-slate-200">Pedang Kayu</span>
+          <span id="forge-enchant-badge" class="px-2.5 py-0.5 rounded-lg text-sm font-black bg-amber-500/20 text-amber-300 border border-amber-500/40">
+            +0
+          </span>
+        </div>
+
+        <!-- Weapon & Hammer & Anvil Scene -->
+        <div class="relative w-52 h-36 flex items-center justify-center">
+          <!-- Target Weapon Floating Above Anvil -->
+          <div id="forge-weapon-svg" class="w-24 h-24 z-10 transition-all duration-300 -translate-y-3">
+            <!-- Weapon SVG -->
+          </div>
+
+          <!-- Enchant Hammer SVG -->
+          <div id="enchant-hammer-svg" class="w-20 h-20 absolute right-3 top-0 z-20 pointer-events-none drop-shadow-[0_6px_12px_rgba(0,0,0,0.8)]">
+            <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- Handle -->
+              <rect x="45" y="38" width="10" height="54" rx="4" transform="rotate(-35 45 38)" fill="#78350f" stroke="#451a03" stroke-width="2"/>
+              <rect x="47" y="42" width="4" height="46" rx="2" transform="rotate(-35 47 42)" fill="#b45309"/>
+              <!-- Hammer Head -->
+              <g transform="rotate(-35 42 32)">
+                <rect x="16" y="16" width="52" height="28" rx="6" fill="url(#hammerGrad)" stroke="#fef08a" stroke-width="2"/>
+                <rect x="12" y="14" width="8" height="32" rx="3" fill="#f59e0b"/>
+                <rect x="64" y="14" width="8" height="32" rx="3" fill="#f59e0b"/>
+                <!-- Rune Glow -->
+                <polygon points="42,21 47,30 42,39 37,30" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1"/>
+              </g>
+              <defs>
+                <linearGradient id="hammerGrad" x1="16" y1="16" x2="68" y2="44" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#64748b"/>
+                  <stop offset="0.5" stop-color="#cbd5e1"/>
+                  <stop offset="1" stop-color="#475569"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+
+          <!-- Blacksmith Anvil (Paron) SVG -->
+          <div class="w-36 h-16 absolute bottom-0 z-10">
+            <svg viewBox="0 0 160 70" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M25 22H135L152 32L130 40H35L10 30L25 22Z" fill="#334155" stroke="#64748b" stroke-width="2"/>
+              <rect x="48" y="40" width="64" height="14" fill="#1e293b"/>
+              <path d="M32 54H128L138 66H22L32 54Z" fill="#0f172a" stroke="#475569" stroke-width="2"/>
+              <rect x="35" y="24" width="90" height="4" rx="2" fill="#94a3b8" opacity="0.5"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Result Feedback Message -->
+        <div id="forge-result-msg" class="h-5 text-xs font-bold text-center mt-1 text-slate-300">
+          Siap menempa senjata!
+        </div>
+      </div>
+
+      <!-- Enchant Stats & Protection Toggle -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 space-y-2.5">
+        <div class="flex justify-between items-center text-xs">
+          <span class="text-slate-400">Bonus ATK Enchant:</span>
+          <span class="font-bold text-emerald-400">
+            <span id="forge-curr-bonus">+0%</span> &rarr; <span id="forge-next-bonus">+25%</span>
+          </span>
+        </div>
+
+        <div class="flex justify-between items-center text-xs">
+          <span class="text-slate-400">Peluang Berhasil:</span>
+          <span id="forge-success-rate" class="font-extrabold text-amber-400 text-sm">100%</span>
+        </div>
+
+        <div id="forge-risk-warning" class="text-[11px] text-slate-400 bg-slate-950/80 px-2.5 py-1.5 rounded-lg border border-slate-800/80">
+          Aman: Level enchant tidak akan turun jika gagal (+0 s/d +4).
+        </div>
+
+        <!-- Protection Stone Checkbox -->
+        <label class="flex items-center justify-between bg-slate-950 border border-purple-500/30 rounded-xl p-2 cursor-pointer">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🛡️</span>
+            <div>
+              <div class="text-xs font-bold text-purple-200">Gunakan Batu Pelindung</div>
+              <div class="text-[10px] text-slate-400">Cegah penurunan level saat gagal (Dimiliki: <span id="prot-stone-count" class="text-purple-300 font-bold">2</span>)</div>
+            </div>
+          </div>
+          <input type="checkbox" id="use-protection-cb" class="w-4 h-4 accent-purple-500 rounded" />
+        </label>
+
+        <!-- Action Button -->
+        <button id="btn-do-enchant" onclick="swingEnchantHammer()" class="w-full py-3 rounded-xl font-extrabold text-sm text-slate-950 bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 hover:brightness-110 active:scale-[0.98] transition shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2">
+          <span>🔨 TEMPA SEKARANG</span>
+          <span class="bg-slate-950/25 px-2 py-0.5 rounded-md text-xs font-bold">
+            🪙 <span id="forge-cost-gold">50</span> &bull; 💎 <span id="forge-cost-stone">1</span>
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: SENJATA & SKILL (UPGRADES & GEAR)   -->
+    <!-- ========================================== -->
+    <section id="tab-gear" class="hidden flex-1 flex flex-col p-4 space-y-4">
+      <!-- Sub-section: Skill & Stat Upgrades -->
+      <div>
+        <h3 class="font-fantasy text-sm font-bold text-amber-400 mb-2 flex items-center gap-1.5">
+          <span>⚡</span> Latihan & Skill Ksatria
+        </h3>
+        <div class="space-y-2">
+          <!-- Upgrade Tap Power -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-white">Kekuatan Tebasan <span id="upg-tap-lv" class="text-amber-400">Lv.1</span></div>
+              <div class="text-[11px] text-slate-400">+5 Base ATK setiap klik</div>
+            </div>
+            <button onclick="buyUpgrade('tap')" id="btn-upg-tap" class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-extrabold active:scale-95 transition">
+              🪙 <span id="cost-upg-tap">25</span>
+            </button>
+          </div>
+
+          <!-- Upgrade Critical Chance -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-white">Mata Elang (Crit 2.5x) <span id="upg-crit-lv" class="text-rose-400">5%</span></div>
+              <div class="text-[11px] text-slate-400">+2% Peluang Serangan Kritis</div>
+            </div>
+            <button onclick="buyUpgrade('crit')" id="btn-upg-crit" class="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-300 text-xs font-extrabold active:scale-95 transition">
+              🪙 <span id="cost-upg-crit">60</span>
+            </button>
+          </div>
+
+          <!-- Upgrade Auto Attack DPS -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-white">Roh Pedang (Auto-ATK) <span id="upg-dps-lv" class="text-sky-400">Lv.0</span></div>
+              <div class="text-[11px] text-slate-400">Menyerang otomatis tiap detik</div>
+            </div>
+            <button onclick="buyUpgrade('dps')" id="btn-upg-dps" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/50 text-sky-300 text-xs font-extrabold active:scale-95 transition">
+              🪙 <span id="cost-upg-dps">100</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-section: Toko Batu & Koleksi Senjata -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-fantasy text-sm font-bold text-amber-400 flex items-center gap-1.5">
+            <span>⚔️</span> Gudang Senjata Legendaris
+          </h3>
+          <button onclick="buyEnchantStonePack()" class="text-[11px] font-bold bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/50 text-purple-200 px-2.5 py-1 rounded-lg active:scale-95 transition">
+            +3 💎 (🪙 <span id="cost-stone-pack">150</span>)
+          </button>
+        </div>
+
+        <div id="weapons-list" class="space-y-2 pb-4">
+          <!-- Weapon items rendered by JS -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION BAR -->
+  <nav class="bg-[#111622] border-t border-slate-800/90 px-3 py-2 shrink-0 z-30">
+    <div class="max-w-md mx-auto grid grid-cols-3 gap-2">
+      <button onclick="switchTab('battle')" id="nav-battle" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/40 transition">
+        <span class="text-base leading-none">⚔️</span>
+        <span class="text-[11px] font-bold mt-1">Bertarung</span>
+      </button>
+
+      <button onclick="switchTab('enchant')" id="nav-enchant" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl bg-slate-900/60 text-slate-400 border border-transparent hover:text-slate-200 transition relative">
+        <span class="text-base leading-none">🔨</span>
+        <span class="text-[11px] font-bold mt-1">Palu Enchant</span>
+      </button>
+
+      <button onclick="switchTab('gear')" id="nav-gear" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl bg-slate-900/60 text-slate-400 border border-transparent hover:text-slate-200 transition">
+        <span class="text-base leading-none">🛡️</span>
+        <span class="text-[11px] font-bold mt-1">Senjata & Skill</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- GAME ENGINE & LOGIC -->
+  <script>
+    // =========================================================================
+    // 1. TELEGRAM WEBAPP INTEGRATION
+    // =========================================================================
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+
+    function initTelegram() {
+      const avatarContainer = document.getElementById('avatar-container');
+      const playerNameEl = document.getElementById('player-name');
+      const statusDot = document.getElementById('tg-status-dot');
+
+      // Fallback SVG Knight Avatar
+      const fallbackKnightSVG = `
+        <svg viewBox="0 0 64 64" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="64" height="64" fill="#1e293b"/>
+          <circle cx="32" cy="34" r="18" fill="#475569"/>
+          <path d="M16 28C16 17 23 11 32 11C41 11 48 17 48 28V42L32 50L16 42V28Z" fill="#94a3b8" stroke="#e2e8f0" stroke-width="2"/>
+          <path d="M20 27H44V34L32 39L20 34V27Z" fill="#0f172a"/>
+          <rect x="23" y="29" width="7" height="3" rx="1" fill="#38bdf8"/>
+          <rect x="34" y="29" width="7" height="3" rx="1" fill="#38bdf8"/>
+          <path d="M32 6L36 14H28L32 6Z" fill="#f59e0b"/>
+        </svg>
+      `;
+
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+          if (tg.setHeaderColor) tg.setHeaderColor('#161d2b');
+          if (tg.setBackgroundColor) tg.setBackgroundColor('#0b0e14');
+
+          const user = tg.initDataUnsafe && tg.initDataUnsafe.user;
+          if (user) {
+            const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username || 'Ksatria Telegram';
+            playerNameEl.textContent = fullName;
+            statusDot.classList.replace('bg-emerald-400', 'bg-sky-400');
+            statusDot.title = 'Terhubung ke Telegram';
+
+            if (user.photo_url) {
+              const img = document.createElement('img');
+              img.src = user.photo_url;
+              img.alt = fullName;
+              img.className = 'w-full h-full object-cover';
+              img.onerror = () => {
+                avatarContainer.innerHTML = fallbackKnightSVG;
+              };
+              avatarContainer.innerHTML = '';
+              avatarContainer.appendChild(img);
+              return;
+            }
+          }
+        } catch (err) {
+          console.warn('Telegram WebApp init fallback:', err);
+        }
+      }
+
+      // Default browser view
+      avatarContainer.innerHTML = fallbackKnightSVG;
+    }
+
+    function triggerHaptic(type = 'light') {
+      if (tg && tg.HapticFeedback) {
+        try {
+          if (type === 'success' || type === 'error' || type === 'warning') {
+            tg.HapticFeedback.notificationOccurred(type);
+          } else {
+            tg.HapticFeedback.impactOccurred(type);
+          }
+        } catch (e) {}
+      }
+    }
+
+    // =========================================================================
+    // 2. SYNTHETIC SOUND EFFECTS (WEB AUDIO API - NO EXTERNAL MP3 NEEDED)
+    // =========================================================================
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('icon-sound-on').classList.toggle('hidden', !soundEnabled);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', soundEnabled);
+      if (soundEnabled) playSound('click');
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      if (type === 'slash') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.11);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.start(now);
+        osc.stop(now + 0.11);
+      } else if (type === 'crit') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(680, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.18);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      } else if (type === 'anvil') {
+        // Metallic clang
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1150, now);
+        osc.frequency.exponentialRampToValueAtTime(420, now + 0.35);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      } else if (type === 'enchant_success') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now); // C5
+        osc.frequency.setValueAtTime(659.25, now + 0.09); // E5
+        osc.frequency.setValueAtTime(1046.5, now + 0.18); // C6
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.start(now);
+        osc.stop(now + 0.45);
+      } else if (type === 'enchant_fail') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.linearRampToValueAtTime(95, now + 0.35);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      } else if (type === 'levelup') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.setValueAtTime(554.37, now + 0.1);
+        osc.frequency.setValueAtTime(659.25, now + 0.2);
+        osc.frequency.setValueAtTime(880, now + 0.3);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+        osc.start(now);
+        osc.stop(now + 0.55);
+      } else {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(500, now);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      }
+    }
+
+    // =========================================================================
+    // 3. SVG ART ASSETS (WEAPONS & MONSTERS)
+    // =========================================================================
+    const WEAPONS_DATA = [
+      {
+        id: 0,
+        name: 'Pedang Kayu',
+        baseAtk: 10,
+        cost: 0,
+        desc: 'Pedang latihan ksatria pemula.',
+        svg: `<svg viewBox="0 0 100 100" class="w-full h-full" fill="none">
+          <path d="M72 16L84 28L38 74L26 62L72 16Z" fill="#b45309" stroke="#78350f" stroke-width="2.5"/>
+          <path d="M72 16L84 28L79 33L67 21L72 16Z" fill="#d97706"/>
+          <rect x="20" y="56" width="28" height="7" rx="3" transform="rotate(45 20 56)" fill="#78350f" stroke="#451a03" stroke-width="2"/>
+          <rect x="14" y="74" width="14" height="7" rx="2" transform="rotate(45 14 74)" fill="#92400e"/>
+        </svg>`
+      },
+      {
+        id: 1,
+        name: 'Pedang Baja',
+        baseAtk: 35,
+        cost: 350,
+        desc: 'Tempaan baja kokoh dari pandai besi kerajaan.',
+        svg: `<svg viewBox="0 0 100 100" class="w-full h-full" fill="none">
+          <path d="M76 12L88 24L38 74L26 62L76 12Z" fill="#cbd5e1" stroke="#475569" stroke-width="2.5"/>
+          <line x1="78" y1="22" x2="34" y2="66" stroke="#f8fafc" stroke-width="2.5"/>
+          <rect x="19" y="55" width="30" height="8" rx="3" transform="rotate(45 19 55)" fill="#f59e0b" stroke="#92400e" stroke-width="2"/>
+          <rect x="12" y="75" width="15" height="8" rx="3" transform="rotate(45 12 75)" fill="#334155"/>
+        </svg>`
+      },
+      {
+        id: 2,
+        name: 'Pedang Kristal',
+        baseAtk: 110,
+        cost: 1600,
+        desc: 'Ditempa dari kristal mana abadi yang berkilau.',
+        svg: `<svg viewBox="0 0 100 100" class="w-full h-full" fill="none">
+          <path d="M78 10L90 22L38 74L26 62L78 10Z" fill="#38bdf8" stroke="#0284c7" stroke-width="2.5"/>
+          <path d="M78 10L84 16L34 66L28 60L78 10Z" fill="#bae6fd"/>
+          <path d="M18 54L46 82L40 88L12 60L18 54Z" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.5"/>
+          <circle cx="29" cy="71" r="4" fill="#fef08a"/>
+          <rect x="11" y="76" width="15" height="8" rx="3" transform="rotate(45 11 76)" fill="#1e3a8a"/>
+        </svg>`
+      },
+      {
+        id: 3,
+        name: 'Pedang Naga',
+        baseAtk: 340,
+        cost: 7500,
+        desc: 'Menyimpan amarah api naga purba.',
+        svg: `<svg viewBox="0 0 100 100" class="w-full h-full" fill="none">
+          <path d="M80 10L90 20L82 32L86 36L40 76L24 60L64 14L68 18L80 10Z" fill="#ef4444" stroke="#991b1b" stroke-width="2.5"/>
+          <line x1="76" y1="22" x2="34" y2="64" stroke="#fde047" stroke-width="3"/>
+          <path d="M16 54C24 52 38 66 36 74L44 82L38 88L12 62L16 54Z" fill="#f59e0b" stroke="#78350f" stroke-width="2"/>
+          <circle cx="28" cy="72" r="4" fill="#dc2626"/>
+        </svg>`
+      },
+      {
+        id: 4,
+        name: 'Excalibur Suci',
+        baseAtk: 950,
+        cost: 32000,
+        desc: 'Pedang raja legendaris pemusnah kegelapan.',
+        svg: `<svg viewBox="0 0 100 100" class="w-full h-full" fill="none">
+          <path d="M82 8L92 18L38 74L26 62L82 8Z" fill="#fef08a" stroke="#d97706" stroke-width="2.5"/>
+          <line x1="82" y1="18" x2="34" y2="66" stroke="#ffffff" stroke-width="3"/>
+          <path d="M16 52L48 84L42 90L10 58L16 52Z" fill="#f59e0b" stroke="#fef3c7" stroke-width="2"/>
+          <polygon points="29,65 34,70 29,75 24,70" fill="#38bdf8"/>
+          <circle cx="13" cy="87" r="5" fill="#f59e0b"/>
+        </svg>`
+      }
+    ];
+
+    const MONSTERS_TEMPLATES = [
+      {
+        name: 'Slime Hutan',
+        aura: 'from-emerald-500/20',
+        svg: `<svg viewBox="0 0 160 160" class="w-full h-full" fill="none">
+          <ellipse cx="80" cy="138" rx="52" ry="10" fill="rgba(0,0,0,0.45)"/>
+          <path d="M26 110C26 65 50 38 80 38C110 38 134 65 134 110C134 128 112 136 80 136C48 136 26 128 26 110Z" fill="#10b981" stroke="#047857" stroke-width="4"/>
+          <path d="M45 58C55 48 70 46 82 48" stroke="#a7f3d0" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="60" cy="92" r="8" fill="#064e3b"/>
+          <circle cx="100" cy="92" r="8" fill="#064e3b"/>
+          <circle cx="58" cy="89" r="3" fill="#ffffff"/>
+          <circle cx="98" cy="89" r="3" fill="#ffffff"/>
+          <path d="M70 108Q80 116 90 108" stroke="#064e3b" stroke-width="4" stroke-linecap="round"/>
+        </svg>`
+      },
+      {
+        name: 'Goblin Penjaga',
+        aura: 'from-lime-500/20',
+        svg: `<svg viewBox="0 0 160 160" class="w-full h-full" fill="none">
+          <ellipse cx="80" cy="142" rx="48" ry="9" fill="rgba(0,0,0,0.45)"/>
+          <!-- Ears -->
+          <path d="M36 72L14 62L32 88Z" fill="#65a30d" stroke="#365314" stroke-width="3"/>
+          <path d="M124 72L146 62L128 88Z" fill="#65a30d" stroke="#365314" stroke-width="3"/>
+          <!-- Head -->
+          <rect x="40" y="42" width="80" height="78" rx="28" fill="#84cc16" stroke="#3f6212" stroke-width="4"/>
+          <!-- Helmet -->
+          <path d="M38 62C38 38 122 38 122 62H38Z" fill="#475569" stroke="#1e293b" stroke-width="3"/>
+          <!-- Eyes -->
+          <polygon points="52,74 70,80 54,86" fill="#fef08a"/>
+          <polygon points="108,74 90,80 106,86" fill="#fef08a"/>
+          <!-- Fangs -->
+          <path d="M58 104H102" stroke="#1a2e05" stroke-width="4" stroke-linecap="round"/>
+          <polygon points="64,104 68,94 72,104" fill="#f8fafc"/>
+          <polygon points="88,104 92,94 96,104" fill="#f8fafc"/>
+        </svg>`
+      },
+      {
+        name: 'Golem Batu Purba',
+        aura: 'from-amber-500/20',
+        svg: `<svg viewBox="0 0 160 160" class="w-full h-full" fill="none">
+          <ellipse cx="80" cy="144" rx="56" ry="10" fill="rgba(0,0,0,0.5)"/>
+          <!-- Shoulders & Body -->
+          <polygon points="42,34 118,34 138,76 122,134 38,134 22,76" fill="#475569" stroke="#1e293b" stroke-width="4"/>
+          <polygon points="52,44 108,44 118,74 106,120 54,120 42,74" fill="#64748b"/>
+          <!-- Glowing Rune Core -->
+          <polygon points="80,82 94,98 80,114 66,98" fill="#f59e0b" stroke="#fef08a" stroke-width="2"/>
+          <!-- Glowing Eyes -->
+          <rect x="54" y="58" width="18" height="8" rx="2" fill="#38bdf8"/>
+          <rect x="88" y="58" width="18" height="8" rx="2" fill="#38bdf8"/>
+        </svg>`
+      },
+      {
+        name: 'Naga Api Inferno',
+        aura: 'from-red-500/25',
+        svg: `<svg viewBox="0 0 160 160" class="w-full h-full" fill="none">
+          <ellipse cx="80" cy="144" rx="54" ry="10" fill="rgba(0,0,0,0.5)"/>
+          <!-- Horns -->
+          <path d="M48 48L26 18L60 38Z" fill="#fef08a" stroke="#b45309" stroke-width="2"/>
+          <path d="M112 48L134 18L100 38Z" fill="#fef08a" stroke="#b45309" stroke-width="2"/>
+          <!-- Dragon Head -->
+          <path d="M42 52L80 34L118 52L126 106L80 134L34 106L42 52Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="4"/>
+          <path d="M56 66L80 54L104 66L108 104L80 122L52 104L56 66Z" fill="#ef4444"/>
+          <!-- Fierce Eyes -->
+          <polygon points="54,74 74,82 56,88" fill="#fde047"/>
+          <polygon points="106,74 86,82 104,88" fill="#fde047"/>
+          <!-- Nostrils & Fire -->
+          <circle cx="70" cy="102" r="3" fill="#450a0a"/>
+          <circle cx="90" cy="102" r="3" fill="#450a0a"/>
+          <path d="M62 114L70 124L80 114L90 124L98 114" stroke="#fef08a" stroke-width="3" stroke-linecap="round"/>
+        </svg>`
+      },
+      {
+        name: 'Raja Kegelapan (BOSS)',
+        aura: 'from-purple-600/30',
+        svg: `<svg viewBox="0 0 160 160" class="w-full h-full" fill="none">
+          <ellipse cx="80" cy="145" rx="58" ry="10" fill="rgba(0,0,0,0.6)"/>
+          <!-- Dark Crown -->
+          <path d="M36 48L44 20L64 38L80 14L96 38L116 20L124 48H36Z" fill="#a855f7" stroke="#f3e8ff" stroke-width="2"/>
+          <!-- Armor Hood -->
+          <path d="M34 50H126L134 114L80 140L26 114L34 50Z" fill="#1e1b4b" stroke="#6b21a8" stroke-width="4"/>
+          <!-- Glowing Visor -->
+          <path d="M46 72L80 84L114 72L108 92L80 100L52 92L46 72Z" fill="#090d16"/>
+          <circle cx="64" cy="83" r="5" fill="#f43f5e"/>
+          <circle cx="96" cy="83" r="5" fill="#f43f5e"/>
+          <!-- Dark Gem -->
+          <polygon points="80,106 90,118 80,130 70,118" fill="#c084fc" stroke="#ffffff" stroke-width="1.5"/>
+        </svg>`
+      }
+    ];
+
+    // =========================================================================
+    // 4. GAME STATE & SAVE SYSTEM (localStorage)
+    // =========================================================================
+    const SAVE_KEY = 'palu_enchant_rpg_save_v1';
+
+    let gameState = {
+      gold: 50,
+      stones: 6,
+      protStones: 2,
+      lv: 1,
+      exp: 0,
+      stage: 1,
+      monsterHp: 50,
+      monsterMaxHp: 50,
+      equippedWeaponId: 0,
+      ownedWeapons: [0],
+      weaponEnchants: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 },
+      tapLv: 1,
+      critLv: 0,
+      dpsLv: 0
+    };
+
+    function loadGame() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          gameState = { ...gameState, ...parsed };
+        }
+      } catch (e) {
+        console.warn('Gagal memuat save data:', e);
+      }
+    }
+
+    function saveGame() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(gameState));
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 5. RPG CALCULATIONS (ATK, ENCHANT BONUS, EXP, STAGE)
+    // =========================================================================
+    function getNextLvExp() {
+      return Math.floor(100 * Math.pow(1.35, gameState.lv - 1));
+    }
+
+    function getEnchantMultiplier(enchantLv) {
+      // Exponential scaling per enchant level (+0 to +15)
+      if (enchantLv <= 0) return 1;
+      return 1 + (enchantLv * 0.28) + Math.pow(enchantLv, 2.05) * 0.08;
+    }
+
+    function getTotalTapDamage() {
+      const weapon = WEAPONS_DATA[gameState.equippedWeaponId];
+      const enchantLv = gameState.weaponEnchants[weapon.id] || 0;
+      const mult = getEnchantMultiplier(enchantLv);
+      const lvBonus = (gameState.lv - 1) * 4;
+      const tapSkillBonus = (gameState.tapLv - 1) * 5;
+      return Math.floor((weapon.baseAtk + lvBonus + tapSkillBonus) * mult);
+    }
+
+    function getCritChance() {
+      return Math.min(75, 5 + gameState.critLv * 2);
+    }
+
+    function getAutoDps() {
+      if (gameState.dpsLv <= 0) return 0;
+      const weapon = WEAPONS_DATA[gameState.equippedWeaponId];
+      const enchantLv = gameState.weaponEnchants[weapon.id] || 0;
+      const mult = getEnchantMultiplier(enchantLv);
+      return Math.floor(gameState.dpsLv * 8 * mult);
+    }
+
+    function getMonsterMaxHp(stage) {
+      const isBoss = stage % 5 === 0;
+      const base = Math.floor(50 * Math.pow(1.26, stage - 1));
+      return isBoss ? base * 3 : base;
+    }
+
+    function formatNumber(num) {
+      if (num >= 1e9) return (num / 1e9).toFixed(2) + 'B';
+      if (num >= 1e6) return (num / 1e6).toFixed(2) + 'M';
+      if (num >= 1e3) return (num / 1e3).toFixed(1) + 'K';
+      return Math.floor(num).toLocaleString('id-ID');
+    }
+
+    // =========================================================================
+    // 6. SPARK PARTICLE CANVAS ENGINE
+    // =========================================================================
+    const sparkCanvas = document.getElementById('spark-canvas');
+    const sparkCtx = sparkCanvas.getContext('2d');
+    let particles = [];
+
+    function resizeSparkCanvas() {
+      if (!sparkCanvas) return;
+      const rect = sparkCanvas.parentElement.getBoundingClientRect();
+      sparkCanvas.width = rect.width;
+      sparkCanvas.height = rect.height;
+    }
+
+    function spawnSparks(x, y, color = '#fbbf24', count = 12) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2 + Math.random() * 5;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          life: 1,
+          decay: 0.03 + Math.random() * 0.03,
+          size: 2 + Math.random() * 3,
+          color
+        });
+      }
+    }
+
+    function updateSparks() {
+      sparkCtx.clearRect(0, 0, sparkCanvas.width, sparkCanvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.15; // gravity
+        p.life -= p.decay;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        sparkCtx.globalAlpha = p.life;
+        sparkCtx.fillStyle = p.color;
+        sparkCtx.beginPath();
+        sparkCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        sparkCtx.fill();
+      }
+      sparkCtx.globalAlpha = 1;
+      requestAnimationFrame(updateSparks);
+    }
+
+    // =========================================================================
+    // 7. COMBAT & TAP MECHANICS
+    // =========================================================================
+    let toastTimeout = null;
+    function showToast(msg, variant = 'amber') {
+      const banner = document.getElementById('toast-banner');
+      const content = document.getElementById('toast-content');
+      content.textContent = msg;
+
+      content.className = 'px-4 py-1.5 rounded-full text-xs font-bold shadow-xl border backdrop-blur-md whitespace-nowrap ';
+      if (variant === 'success') {
+        content.className += 'bg-emerald-950/95 border-emerald-400 text-emerald-200';
+      } else if (variant === 'error') {
+        content.className += 'bg-rose-950/95 border-rose-400 text-rose-200';
+      } else {
+        content.className += 'bg-slate-900/95 border-amber-400/60 text-amber-200';
+      }
+
+      banner.classList.remove('opacity-0', '-translate-y-2');
+      banner.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.remove('opacity-100', 'translate-y-0');
+        banner.classList.add('opacity-0', '-translate-y-2');
+      }, 1800);
+    }
+
+    function handleMonsterTap(e) {
+      const hitbox = document.getElementById('monster-hitbox');
+      const rect = hitbox.parentElement.getBoundingClientRect();
+      const clientX = e.clientX || (e.touches && e.touches[0].clientX) || (rect.left + rect.width / 2);
+      const clientY = e.clientY || (e.touches && e.touches[0].clientY) || (rect.top + rect.height / 2);
+
+      const relX = clientX - rect.left;
+      const relY = clientY - rect.top;
+
+      // Calculate Damage & Crit
+      const baseDmg = getTotalTapDamage();
+      const isCrit = Math.random() * 100 < getCritChance();
+      const finalDmg = isCrit ? Math.floor(baseDmg * 2.5) : baseDmg;
+
+      // Visual & Audio Feedback
+      playSound(isCrit ? 'crit' : 'slash');
+      triggerHaptic(isCrit ? 'heavy' : 'light');
+
+      const svgWrap = document.getElementById('monster-svg-wrapper');
+      svgWrap.classList.remove('animate-hit');
+      void svgWrap.offsetWidth;
+      svgWrap.classList.add('animate-hit');
+
+      if (isCrit) {
+        const arena = document.getElementById('main-arena');
+        arena.classList.remove('animate-shake');
+        void arena.offsetWidth;
+        arena.classList.add('animate-shake');
+      }
+
+      spawnSparks(relX, relY, isCrit ? '#f43f5e' : '#fbbf24', isCrit ? 18 : 10);
+      spawnDamageText(relX, relY, finalDmg, isCrit);
+
+      damageMonster(finalDmg);
+    }
+
+    function spawnDamageText(x, y, dmg, isCrit) {
+      const container = document.getElementById('monster-hitbox').parentElement;
+      const el = document.createElement('div');
+      el.className = 'damage-popup ' + (isCrit ? 'text-rose-400 text-xl' : 'text-amber-200 text-base');
+      el.style.left = `${x}px`;
+      el.style.top = `${y - 10}px`;
+      el.textContent = isCrit ? `CRIT! -${formatNumber(dmg)}` : `-${formatNumber(dmg)}`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 850);
+    }
+
+    function damageMonster(amount) {
+      gameState.monsterHp -= amount;
+
+      if (gameState.monsterHp <= 0) {
+        onMonsterDefeated();
+      }
+      updateUI();
+    }
+
+    function onMonsterDefeated() {
+      const isBoss = gameState.stage % 5 === 0;
+      const goldReward = Math.floor((12 + gameState.stage * 7) * (isBoss ? 3.5 : 1));
+      const expReward = Math.floor((18 + gameState.stage * 9) * (isBoss ? 3 : 1));
+
+      gameState.gold += goldReward;
+      gainExp(expReward);
+
+      // Chance to drop Enchant Stone or Protection Stone
+      if (isBoss) {
+        gameState.stones += 2;
+        if (Math.random() < 0.45) gameState.protStones += 1;
+        showToast(`BOSS Kalah! +${formatNumber(goldReward)} Gold & +2 💎`, 'success');
+        triggerHaptic('success');
+      } else if (Math.random() < 0.22) {
+        gameState.stones += 1;
+        showToast(`Drop Langka! +1 Batu Enchant 💎`, 'amber');
+      }
+
+      // Advance stage
+      gameState.stage += 1;
+      gameState.monsterMaxHp = getMonsterMaxHp(gameState.stage);
+      gameState.monsterHp = gameState.monsterMaxHp;
+
+      saveGame();
+      renderMonster();
+    }
+
+    function gainExp(amount) {
+      gameState.exp += amount;
+      let leveledUp = false;
+      while (gameState.exp >= getNextLvExp()) {
+        gameState.exp -= getNextLvExp();
+        gameState.lv += 1;
+        gameState.stones += 1;
+        leveledUp = true;
+      }
+
+      if (leveledUp) {
+        playSound('levelup');
+        triggerHaptic('success');
+        showToast(`🎉 NAIK LEVEL! Sekarang LV ${gameState.lv} (+4 Base ATK & +1 💎)`, 'success');
+      }
+    }
+
+    // =========================================================================
+    // 8. PALU ENCHANT SYSTEM (FORGE)
+    // =========================================================================
+    let isForging = false;
+
+    function getEnchantSuccessRate(currLv) {
+      if (currLv < 3) return 100;
+      if (currLv === 3) return 85;
+      if (currLv === 4) return 75;
+      if (currLv === 5) return 65;
+      if (currLv === 6) return 55;
+      if (currLv === 7) return 45;
+      if (currLv === 8) return 38;
+      if (currLv === 9) return 30;
+      if (currLv >= 10 && currLv < 13) return 22;
+      return 15;
+    }
+
+    function getEnchantCosts(currLv) {
+      const weaponTier = gameState.equippedWeaponId + 1;
+      const goldCost = Math.floor((40 + Math.pow(currLv + 1, 2.2) * 25) * (1 + weaponTier * 0.35));
+      const stoneCost = currLv < 5 ? 1 : currLv < 10 ? 2 : 3;
+      return { goldCost, stoneCost };
+    }
+
+    function swingEnchantHammer() {
+      if (isForging) return;
+
+      const weaponId = gameState.equippedWeaponId;
+      const currLv = gameState.weaponEnchants[weaponId] || 0;
+
+      if (currLv >= 15) {
+        showToast('Senjata sudah mencapai batas maksimal +15!', 'amber');
+        return;
+      }
+
+      const { goldCost, stoneCost } = getEnchantCosts(currLv);
+      const useProt = document.getElementById('use-protection-cb').checked;
+
+      if (gameState.gold < goldCost) {
+        showToast('Gold tidak cukup untuk menempa!', 'error');
+        triggerHaptic('error');
+        return;
+      }
+      if (gameState.stones < stoneCost) {
+        showToast('Batu Enchant 💎 tidak cukup!', 'error');
+        triggerHaptic('error');
+        return;
+      }
+      if (useProt && gameState.protStones <= 0) {
+        showToast('Kamu tidak memiliki Batu Pelindung 🛡️!', 'error');
+        document.getElementById('use-protection-cb').checked = false;
+        return;
+      }
+
+      // Deduct resources
+      gameState.gold -= goldCost;
+      gameState.stones -= stoneCost;
+      if (useProt) {
+        gameState.protStones -= 1;
+      }
+
+      isForging = true;
+      const hammerEl = document.getElementById('enchant-hammer-svg');
+      const flashEl = document.getElementById('forge-flash');
+      const msgEl = document.getElementById('forge-result-msg');
+
+      hammerEl.classList.remove('animate-hammer');
+      void hammerEl.offsetWidth;
+      hammerEl.classList.add('animate-hammer');
+      msgEl.textContent = 'Mengayunkan Palu Enchant...';
+      msgEl.className = 'h-5 text-xs font-bold text-center mt-1 text-amber-300';
+
+      // Impact moment (at ~300ms of swing)
+      setTimeout(() => {
+        playSound('anvil');
+        triggerHaptic('heavy');
+
+        flashEl.classList.remove('hidden', 'animate-flash');
+        void flashEl.offsetWidth;
+        flashEl.classList.add('animate-flash');
+
+        const rate = getEnchantSuccessRate(currLv);
+        const roll = Math.random() * 100;
+        const success = roll <= rate;
+
+        if (success) {
+          gameState.weaponEnchants[weaponId] = currLv + 1;
+          playSound('enchant_success');
+          triggerHaptic('success');
+          msgEl.textContent = `✨ BERHASIL! Senjata naik menjadi +${currLv + 1}!`;
+          msgEl.className = 'h-5 text-xs font-extrabold text-center mt-1 text-emerald-400';
+          showToast(`✨ Tempa Sukses! +${currLv + 1}`, 'success');
+        } else {
+          playSound('enchant_fail');
+          triggerHaptic('error');
+          if (currLv >= 5 && !useProt) {
+            gameState.weaponEnchants[weaponId] = currLv - 1;
+            msgEl.textContent = `💥 GAGAL! Level enchant turun ke +${currLv - 1}.`;
+            msgEl.className = 'h-5 text-xs font-extrabold text-center mt-1 text-rose-400';
+            showToast(`💥 Tempa Gagal! Turun ke +${currLv - 1}`, 'error');
+          } else if (currLv >= 5 && useProt) {
+            msgEl.textContent = `🛡️ GAGAL! Batu Pelindung menahan level tetap +${currLv}.`;
+            msgEl.className = 'h-5 text-xs font-extrabold text-center mt-1 text-purple-300';
+            showToast(`🛡️ Dilindungi Batu Pelindung! Tetap +${currLv}`, 'amber');
+          } else {
+            msgEl.textContent = `💨 GAGAL! Level aman tetap di +${currLv}.`;
+            msgEl.className = 'h-5 text-xs font-bold text-center mt-1 text-slate-400';
+          }
+        }
+
+        isForging = false;
+        saveGame();
+        updateUI();
+      }, 310);
+    }
+
+    // =========================================================================
+    // 9. UPGRADES & WEAPON SHOP
+    // =========================================================================
+    function getUpgradeCost(type) {
+      if (type === 'tap') return Math.floor(25 * Math.pow(1.38, gameState.tapLv - 1));
+      if (type === 'crit') return Math.floor(60 * Math.pow(1.48, gameState.critLv));
+      if (type === 'dps') return Math.floor(100 * Math.pow(1.42, gameState.dpsLv));
+      return 999;
+    }
+
+    function buyUpgrade(type) {
+      const cost = getUpgradeCost(type);
+      if (gameState.gold < cost) {
+        showToast('Gold tidak cukup!', 'error');
+        triggerHaptic('error');
+        return;
+      }
+
+      if (type === 'crit' && getCritChance() >= 75) {
+        showToast('Peluang Critical sudah maksimal (75%)!', 'amber');
+        return;
+      }
+
+      gameState.gold -= cost;
+      if (type === 'tap') gameState.tapLv += 1;
+      if (type === 'crit') gameState.critLv += 1;
+      if (type === 'dps') gameState.dpsLv += 1;
+
+      playSound('click');
+      triggerHaptic('medium');
+      saveGame();
+      updateUI();
+    }
+
+    function buyEnchantStonePack() {
+      const cost = 150 + gameState.lv * 25;
+      if (gameState.gold < cost) {
+        showToast('Gold tidak cukup!', 'error');
+        triggerHaptic('error');
+        return;
+      }
+      gameState.gold -= cost;
+      gameState.stones += 3;
+      playSound('enchant_success');
+      triggerHaptic('success');
+      showToast('Membeli +3 Batu Enchant 💎!', 'success');
+      saveGame();
+      updateUI();
+    }
+
+    function handleWeaponAction(weaponId) {
+      const weapon = WEAPONS_DATA[weaponId];
+      const isOwned = gameState.ownedWeapons.includes(weaponId);
+
+      if (isOwned) {
+        gameState.equippedWeaponId = weaponId;
+        playSound('click');
+        triggerHaptic('light');
+        showToast(`Menggunakan ${weapon.name}`, 'amber');
+        saveGame();
+        updateUI();
+      } else {
+        if (gameState.gold < weapon.cost) {
+          showToast('Gold tidak cukup untuk membeli senjata ini!', 'error');
+          triggerHaptic('error');
+          return;
+        }
+        gameState.gold -= weapon.cost;
+        gameState.ownedWeapons.push(weaponId);
+        gameState.equippedWeaponId = weaponId;
+        playSound('enchant_success');
+        triggerHaptic('success');
+        showToast(`🎉 Berhasil membeli ${weapon.name}!`, 'success');
+        saveGame();
+        updateUI();
+      }
+    }
+
+    // =========================================================================
+    // 10. UI RENDERING & NAVIGATION
+    // =========================================================================
+    function switchTab(tabName) {
+      ['battle', 'enchant', 'gear'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+        const navBtn = document.getElementById(`nav-${t}`);
+        if (t === tabName) {
+          navBtn.className = 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/40 transition';
+        } else {
+          navBtn.className = 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl bg-slate-900/60 text-slate-400 border border-transparent hover:text-slate-200 transition';
+        }
+      });
+      playSound('click');
+      updateUI();
+      if (tabName === 'battle') resizeSparkCanvas();
+    }
+
+    function getEnchantGlowClass(lv) {
+      if (lv >= 12) return 'enchant-glow-max';
+      if (lv >= 8) return 'enchant-glow-high';
+      if (lv >= 4) return 'enchant-glow-mid';
+      if (lv >= 1) return 'enchant-glow-low';
+      return '';
+    }
+
+    function renderMonster() {
+      const templateIdx = Math.floor((gameState.stage - 1) / 2) % MONSTERS_TEMPLATES.length;
+      const isBoss = gameState.stage % 5 === 0;
+      const monster = isBoss ? MONSTERS_TEMPLATES[4] : MONSTERS_TEMPLATES[templateIdx];
+
+      document.getElementById('stage-badge').textContent = `Stage ${gameState.stage}`;
+      document.getElementById('boss-tag').classList.toggle('hidden', !isBoss);
+      document.getElementById('monster-name').textContent = isBoss ? `BOSS: ${monster.name}` : monster.name;
+
+      const wrapper = document.getElementById('monster-svg-wrapper');
+      wrapper.innerHTML = monster.svg;
+      wrapper.style.transform = isBoss ? 'scale(1.12)' : 'scale(1)';
+
+      const aura = document.getElementById('arena-aura');
+      aura.className = `w-56 h-56 rounded-full bg-gradient-to-tr ${monster.aura} to-transparent absolute pointer-events-none blur-xl`;
+    }
+
+    function renderWeaponsList() {
+      const container = document.getElementById('weapons-list');
+      container.innerHTML = '';
+
+      WEAPONS_DATA.forEach(w => {
+        const isOwned = gameState.ownedWeapons.includes(w.id);
+        const isEquipped = gameState.equippedWeaponId === w.id;
+        const enchLv = gameState.weaponEnchants[w.id] || 0;
+        const glowClass = getEnchantGlowClass(enchLv);
+
+        const card = document.createElement('div');
+        card.className = `p-3 rounded-2xl border flex items-center justify-between gap-2.5 transition ${
+          isEquipped
+            ? 'bg-amber-500/10 border-amber-500/60'
+            : 'bg-slate-900/90 border-slate-800'
+        }`;
+
+        let btnHtml = '';
+        if (isEquipped) {
+          btnHtml = `<span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold">Dipakai</span>`;
+        } else if (isOwned) {
+          btnHtml = `<button onclick="handleWeaponAction(${w.id})" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-bold active:scale-95">Pakai</button>`;
+        } else {
+          btnHtml = `<button onclick="handleWeaponAction(${w.id})" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold active:scale-95 shadow">🪙 ${formatNumber(w.cost)}</button>`;
+        }
+
+        card.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-12 rounded-xl bg-slate-950 border border-slate-800 p-1.5 shrink-0 ${glowClass}">
+              ${w.svg}
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-white truncate">${w.name}</span>
+                ${enchLv > 0 ? `<span class="text-[11px] font-black text-amber-400">+${enchLv}</span>` : ''}
+              </div>
+              <div class="text-[11px] text-amber-300/90 font-semibold">Base ATK: ${formatNumber(w.baseAtk)}</div>
+              <div class="text-[10px] text-slate-400 truncate">${w.desc}</div>
+            </div>
+          </div>
+          <div class="shrink-0">${btnHtml}</div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function updateUI() {
+      // Header stats
+      document.getElementById('player-lv-badge').textContent = `LV ${gameState.lv}`;
+      const nextExp = getNextLvExp();
+      document.getElementById('exp-text').textContent = `${formatNumber(gameState.exp)} / ${formatNumber(nextExp)}`;
+      document.getElementById('exp-bar').style.width = `${Math.min(100, (gameState.exp / nextExp) * 100)}%`;
+
+      document.getElementById('gold-display').textContent = formatNumber(gameState.gold);
+      document.getElementById('stone-display').textContent = formatNumber(gameState.stones);
+
+      // Battle stats
+      document.getElementById('stat-tap-dmg').textContent = formatNumber(getTotalTapDamage());
+      document.getElementById('stat-dps').textContent = `${formatNumber(getAutoDps())}/dtk`;
+
+      const hpPct = Math.max(0, Math.min(100, (gameState.monsterHp / gameState.monsterMaxHp) * 100));
+      document.getElementById('monster-hp-bar').style.width = `${hpPct}%`;
+      document.getElementById('monster-hp-text').textContent = `${formatNumber(Math.max(0, gameState.monsterHp))} / ${formatNumber(gameState.monsterMaxHp)}`;
+
+      // Equipped Weapon Info (Battle + Forge)
+      const weapon = WEAPONS_DATA[gameState.equippedWeaponId];
+      const enchLv = gameState.weaponEnchants[weapon.id] || 0;
+      const glowClass = getEnchantGlowClass(enchLv);
+
+      const battleIcon = document.getElementById('battle-weapon-icon');
+      battleIcon.innerHTML = weapon.svg;
+      battleIcon.className = `w-11 h-11 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center p-1.5 ${glowClass}`;
+      document.getElementById('battle-weapon-name').textContent = weapon.name;
+      document.getElementById('battle-enchant-level').textContent = `+${enchLv}`;
+
+      // Forge Tab UI
+      document.getElementById('forge-weapon-title').textContent = weapon.name;
+      document.getElementById('forge-enchant-badge').textContent = `+${enchLv}`;
+      const forgeSvg = document.getElementById('forge-weapon-svg');
+      forgeSvg.innerHTML = weapon.svg;
+      forgeSvg.className = `w-24 h-24 z-10 transition-all duration-300 -translate-y-3 ${glowClass}`;
+
+      const currBonusPct = Math.round((getEnchantMultiplier(enchLv) - 1) * 100);
+      const nextBonusPct = enchLv >= 15 ? currBonusPct : Math.round((getEnchantMultiplier(enchLv + 1) - 1) * 100);
+      document.getElementById('forge-curr-bonus').textContent = `+${currBonusPct}%`;
+      document.getElementById('forge-next-bonus').textContent = enchLv >= 15 ? 'MAX' : `+${nextBonusPct}%`;
+
+      const rate = enchLv >= 15 ? 0 : getEnchantSuccessRate(enchLv);
+      document.getElementById('forge-success-rate').textContent = enchLv >= 15 ? 'MAX' : `${rate}%`;
+
+      const riskWarn = document.getElementById('forge-risk-warning');
+      if (enchLv >= 5) {
+        riskWarn.textContent = '⚠️ Risiko Tinggi: Level enchant turun -1 jika gagal tanpa Batu Pelindung!';
+        riskWarn.className = 'text-[11px] text-rose-300 bg-rose-950/50 px-2.5 py-1.5 rounded-lg border border-rose-500/30';
+      } else {
+        riskWarn.textContent = '🛡️ Zona Aman: Level enchant tidak turun jika gagal (+0 s/d +4).';
+        riskWarn.className = 'text-[11px] text-emerald-300 bg-emerald-950/40 px-2.5 py-1.5 rounded-lg border border-emerald-500/30';
+      }
+
+      document.getElementById('prot-stone-count').textContent = gameState.protStones;
+      const { goldCost, stoneCost } = getEnchantCosts(enchLv);
+      document.getElementById('forge-cost-gold').textContent = formatNumber(goldCost);
+      document.getElementById('forge-cost-stone').textContent = stoneCost;
+
+      // Upgrades & Gear UI
+      document.getElementById('upg-tap-lv').textContent = `Lv.${gameState.tapLv}`;
+      document.getElementById('cost-upg-tap').textContent = formatNumber(getUpgradeCost('tap'));
+
+      document.getElementById('upg-crit-lv').textContent = `${getCritChance()}%`;
+      document.getElementById('cost-upg-crit').textContent = formatNumber(getUpgradeCost('crit'));
+
+      document.getElementById('upg-dps-lv').textContent = `Lv.${gameState.dpsLv}`;
+      document.getElementById('cost-upg-dps').textContent = formatNumber(getUpgradeCost('dps'));
+
+      document.getElementById('cost-stone-pack').textContent = formatNumber(150 + gameState.lv * 25);
+
+      renderWeaponsList();
+    }
+
+    // =========================================================================
+    // 11. AUTO-ATTACK LOOP & INITIALIZATION
+    // =========================================================================
+    setInterval(() => {
+      const dps = getAutoDps();
+      if (dps > 0) {
+        damageMonster(dps / 4); // Tick every 250ms for smooth HP bar
+      }
+    }, 250);
+
+    setInterval(saveGame, 10000);
+
+    window.addEventListener('resize', resizeSparkCanvas);
+
+    window.onload = function () {
+      loadGame();
+      initTelegram();
+      renderMonster();
+      updateUI();
+      resizeSparkCanvas();
+      updateSparks();
+    };
+  </script>
+</body>
+</html>
